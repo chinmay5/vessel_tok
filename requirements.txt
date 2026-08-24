@@ -1,0 +1,44 @@
+# Validated with Python 3.13.5, CUDA 12.4 (NVIDIA driver 580.173.02), on an NVIDIA RTX A6000.
+# Install torch first, matched to your CUDA toolkit, e.g.:
+#   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+# Then install the rest of this file. See README.md "Installation" for the
+# packages below that cannot simply be pip-installed (pytorch3d, torch-geometric
+# family).
+
+torch==2.6.0
+
+# --- geometry / 3D processing ---
+pytorch3d==0.7.8
+torch_geometric==2.7.0
+torch_cluster==1.6.3
+torch_scatter==2.1.2
+pyvista==0.47.1
+vtk==9.6.0
+PyMCubes==0.1.6
+POT==0.9.6.post1
+networkx==3.6.1
+
+# --- imaging / scientific stack ---
+numpy==2.4.3
+scipy==1.17.1
+scikit-image==0.26.0
+scikit-learn==1.8.0
+nibabel==5.4.2
+pandas==3.0.1
+matplotlib==3.10.8
+seaborn==0.13.2
+
+# --- modeling / training ---
+timm==1.0.25
+einops==0.7.0
+omegaconf==2.3.0
+wandb==0.25.1
+tqdm==4.67.3
+
+# --- flow-matching ODE sampler (diffusion_on_implicit_fn/flow_matching_model/transport) ---
+torchdiffeq
+
+# --- optional: only needed for specific scripts, see README ---
+# sageattention        # opt-in accelerated attention in flow_matching_model/hunyuan_dit.py, gated by USE_SAGEATTN=1
+# mesh2sdf             # only for implicit_fn_attempt/im_metrics/mc_sampling.py (baseline mesh SDF precomputation)
+# point-cloud-utils    # only for implicit_fn_attempt/im_metrics/mc_sampling.py

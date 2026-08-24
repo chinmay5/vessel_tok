@@ -1,0 +1,99 @@
+setup:
+  seed: 42
+  debug: False
+  ALL_CENTERLINES_PATH: /shares/menze.dqbm.uzh/chinmay/dataset/centerlines_dataset
+  ALL_KEYPOINTS_PATH: /shares/menze.dqbm.uzh/chinmay/dataset/keypoints_dataset
+  STOCHASTIC_GRAPH_PATH: /shares/menze.dqbm.uzh/chinmay/dataset/stochastic_graphs
+  MC_MESH_PATH: /shares/menze.dqbm.uzh/chinmay/dataset/mc_fixed_volume_graphs
+  GRAPH_POS_CACHE_DIR: /shares/menze.dqbm.uzh/chinmay/dataset/
+  GT_DISTANCE_FIELD_LOC: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/implicit_fn/gt_distance_fields
+
+logging:
+  level: DEBUG
+  log_file: train.log
+
+im_configs:
+  # implicit function configs
+  training:
+    epochs: 20000 #40000 #5000  # Just let it run for a long time. Usually 5k epochs is enough
+    batch_size: 32
+    save_every: 2000
+    learning_rate: 5e-5
+    loss_weighting: True
+    min_lr: 1e-6
+    warmup_epochs: 320
+    num_workers: 4
+    use_eager: False  # Whether to do occupancy/distance computation on the GPU
+    resume_ckpt: null # null or just model checkpoint name
+    ckpt_loc: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/implicit_fn/checkpoints
+    result_save_dir: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/implicit_fn/pc_samples
+    chunk_size: 32
+    num_points_per_axis_sampling: 256
+    use_data_augmentation: True  # Whether to use data augmentation for the implicit function training
+    model_name: vessel_tok   # shape2vec, vessel_tok
+    use_vessel_tok_self_attn: False  # Whether to use self attention in the vessel token model. Similar to Hunyuan
+    profile_timing: False  # Whether to profile the timing of different parts of the model
+    occupancy_radius: 0.016  # The radius for occupancy computation
+    is_baseline: True  # Whether to use the baseline model (Mesh based vs ours)
+    use_precomputed_gt_distance: True  # Whether to use precomputed GT distance fields
+    use_tangent_features: False  # Whether to use tangents as input features
+    ablate_pseudo_rad_effects: False # Whether to ablate the pseudo radius
+
+  dataset:
+    surface_band: 0.05 # The band around the surface to sample points. Should be a small value
+    sampling_points: 2048 # 8192  # Number of points for the implicit function training
+    max_num_graph_nodes: 10007  # Number of points for farthest point sampling
+    num_segment_max_points: 10020  # Number of points for farthest point sampling
+    num_surface_points: 1024  # Number of points on the surface. Should be 0.5 * sampling_points
+    dataset_type: combined  # all_centerlines, topcow, atm, agg, expand
+    pos_encod_num_features: 20 # Number of graph positional encoding features
+    test_dataset: null  # None; If None, use the test split of the dataset_type. Else, use the specified dataset
+    additional_datasets: # If we want to couple multiple datasets for training.
+      - atm  # The first dataset is the main dataset. Subsequent ones are added to it.
+      - aiib
+
+  model:
+    model_type: kl_d256_m512_l4 # kl_d256_m512_l16 point_net or function name from shape2vec.py
+
+  wandb:
+    wandb_mode: online  # online
+    wandb_project: vessel_tok
+    wandb_run_name: implicit_function
+    wandb_log_model: True
+    wandb_log_graphs: True
+    wandb_log_images: True
+    wandb_log_metrics: True
+    wandb_directory: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/wandb
+
+
+im_diff_configs:
+    # implicit function configs
+    training:
+        im_model_checkpoint_name: "best_model.pth"  # The IM model checkpoint to use
+        lr: 1e-4
+        batch_size: 32 
+        resume: False
+        resume_ckpt_name: null #diff_model_epoch_10000.pth  # The Diffusion checkpoint to resume from. Invoked only when "resume" is True
+        epochs: 16000
+        mode: train  # evaluate, train
+        save_every: 2000
+        eval_every: 2000
+        df_threshold: 0.016  # For the distance field computation
+        warmup_epochs: 800
+        min_lr: 1e-6
+        ckpt_loc: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/implicit_diffusion/checkpoints
+        result_save_dir: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/implicit_diffusion/pc_samples
+    model:
+        model_type: kl_d256_m512_l4_d24_edm
+
+radius_pred_configs:
+    training:
+        lr: 1e-4
+        min_lr: 1e-6
+        batch_size: 2
+        num_workers: 4
+        resume_ckpt_name: null  # The checkpoint to resume from.
+        epochs: 100 #1000
+        save_every: 100 #100
+        ckpt_loc: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/radius_pred/checkpoints
+        result_save_dir: /shares/menze.dqbm.uzh/chinmay/model_output/vessel_mae/radius_pred/inference_results

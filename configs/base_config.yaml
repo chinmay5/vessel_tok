@@ -1,0 +1,115 @@
+setup:
+  seed: 25
+  debug: False
+  ALL_CENTERLINES_PATH: /mnt/elephant/chinmay/centerlines_dataset/all_centerlines
+  MC_MESH_PATH: /mnt/elephant/chinmay/centerlines_dataset/mc_fixed_volume_graphs
+  GRAPH_POS_CACHE_DIR: /mnt/elephant/chinmay/centerlines_dataset
+  GT_DISTANCE_FIELD_LOC: /home/chinmayp/workspace/vessel_mae/implicit_fn_attempt/im_training/gt_distance_fields
+  CENTERLINE_GRAPH_ATTRIBUTE_PATH: /mnt/elephant/chinmay/centerlines_dataset/centerline_attributes
+  ATM_INFILL_DATASET_DIR: /mnt/elephant/chinmay/centerlines_dataset/downstream_tasks_dataset/ATM_Infill_Dataset
+
+im_configs:
+  # implicit function configs
+  training:
+    epochs: 10000 #40000 #20000  # Just let it run for a long time. Usually 5k epochs is enough
+    batch_size: 32
+    save_every: 2000
+    learning_rate: 5e-5
+    loss_weighting: True
+    min_lr: 1e-6
+    warmup_epochs: 320
+    num_workers: 4
+    use_eager: False  # Whether to do occupancy/distance computation on the GPU
+    resume_ckpt: null # null or just model checkpoint name
+    ckpt_loc: /mnt/dog/common_model_checkpoints/implicit_fn/checkpoints
+    result_save_dir: /home/chinmayp/workspace/vessel_mae/implicit_fn_attempt/im_training/pc_samples
+    chunk_size: 32  # To avoid OOM, we process the point cloud in chunks
+    num_points_per_axis_sampling: 512 # Our new resolution for training and evaluation
+    use_data_augmentation: True  # Whether to use data augmentation for the implicit function training
+    model_name: vessel_tok   # shape2vec, vessel_tok
+    occupancy_radius: 0.016  # The radius for occupancy computation
+    is_baseline: False  # Whether to use the baseline model (Mesh based vs ours)
+    use_precomputed_gt_distance: False  # Whether to use precomputed GT distance fields
+    ablate_pseudo_rad_effects: False  # Whether we want to ablate the effects of pseudo radius in performance
+
+  dataset:
+    surface_band: 0.05 # 0.035 The band around the surface to sample points. Should be a small value
+    sampling_points: 2048 # 8192  # Number of points for the implicit function training
+    max_num_graph_nodes: 15650 #10007  # Number of points for farthest point sampling
+    num_segment_max_points: 15650 #10020  # Number of points for farthest point sampling
+    num_surface_points: 1024  # Number of points on the surface. Should be 0.5 * sampling_points
+    dataset_type: combined #combined
+    test_dataset: null  # null; If null, use the test split of the dataset_type. Else, use the specified dataset
+    additional_datasets:  # If we want to couple multiple datasets for training.
+      - atm  # The first dataset is the main dataset. Subsequent ones are added to it.
+      - aiib
+    pos_encod_num_features: 20 # Number of graph positional encoding features
+
+  model:
+    model_type: kl_d256_m512_l4 # kl_d512_m512_l32 kl_d256_m768_l32 kl_d256_m512_l4
+
+  wandb:
+    wandb_mode: disabled # disabled, online
+    wandb_project: vessel_tok
+    wandb_run_name: implicit_function
+    wandb_log_model: True
+    wandb_log_graphs: True
+    wandb_log_images: True
+    wandb_log_metrics: True
+    wandb_directory: ./wandb
+
+
+im_diff_configs:
+    # implicit function configs
+    training:
+        im_model_checkpoint_name: "best_model.pth"  # The IM model checkpoint to use
+        lr: 1e-4
+        batch_size: 16
+        resume_ckpt_name: null  # The Diffusion checkpoint to resume from.
+        epochs: 16000
+        mode: train  # evaluate, train
+        save_every: 1000
+        eval_every: 1000
+        df_threshold: 0.016  # For the distance field computation
+        warmup_epochs: 100
+        min_lr: 1e-5
+        ckpt_loc: /mnt/dog/common_model_checkpoints/implicit_diffusion/checkpoints
+        count_dict_loc: /mnt/dog/common_model_checkpoints/implicit_diffusion/
+        result_save_dir: /home/chinmayp/workspace/vessel_mae/diffusion_on_implicit_fn/pc_samples
+    model:
+        model_type: kl_d256_m512_l4_d24_edm
+
+
+im_flow_matching:
+    # implicit function configs
+    training:
+        im_model_checkpoint_name: "best_model.pth"  # The IM model checkpoint to use
+        lr: 1e-4
+        lr_min: 1e-6
+        batch_size: 16
+        resume_ckpt_name: null  # The Diffusion checkpoint to resume from.
+        epochs: 10000 #20000
+        save_every: 1000
+        ckpt_loc: /mnt/dog/common_model_checkpoints/flow_matching/checkpoints
+        count_dict_loc: /mnt/dog/common_model_checkpoints/flow_matching/
+        result_save_dir: /home/chinmayp/workspace/vessel_mae/diffusion_on_implicit_fn/flow_matching_model
+        cfg_scale: 1.0
+        use_cfg: True # Whether to use classifier-free guidance
+        warmup_epochs: 800
+        num_gpus_to_use: 2 # -1 for all and 1 for single GPU training
+
+    model:
+      model_type: kl_d256_m512_l4_d24_fm
+
+radius_pred_configs:
+    training:
+        lr: 1e-4
+        min_lr: 1e-6
+        batch_size: 2
+        num_workers: 4
+        resume_ckpt_name: null  # The checkpoint to resume from.
+        epochs: 100 #1000
+        save_every: 10 #100
+        ckpt_loc: /mnt/dog/common_model_checkpoints/radius_pred/checkpoints
+        result_save_dir: /home/chinmayp/workspace/vessel_mae/implicit_fn_attempt/property_from_structure_prediction/inference_results/psuedo_radius
+        radius_rendered_mesh_dir: /home/chinmayp/workspace/vessel_mae/implicit_fn_attempt/property_from_structure_prediction/inference_results/actual_radius
