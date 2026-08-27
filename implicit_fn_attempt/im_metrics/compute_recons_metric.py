@@ -78,7 +78,6 @@ class ReconstructionMetricMediator:
             assert self.cfg.im_configs.training.use_precomputed_gt_distance, \
                 "Precomputed GT distance field must be used when ablating pseudo-radias effects."
             df_path = os.path.join(df_path, f"_occ_radius_{rad_value}")
-        # df_path = "/home/chinmayp/workspace/vessel_mae/implicit_fn_attempt/im_training/gt_distance_fields/occupancy/resolution_256"
         return df_path
 
     def compute_metrics(self, prediction_dir, filter_string=None) -> Dict[str, float]:
@@ -91,8 +90,6 @@ class ReconstructionMetricMediator:
         if filter_string is not None:
             prediction_files = [x for x in prediction_files if filter_string in os.path.basename(x)]
         self.validate_distance_field(prediction_files=prediction_files)
-        # We compute Betti erros only if we are not in inference mode
-        # The process is computationally expensive, so we skip it in validation
         for abs_filename in tqdm(prediction_files):
             filename = os.path.basename(abs_filename)  # Get the filename to compare
             # Chamfer distance
@@ -255,7 +252,8 @@ class ReconstructionMetricMediator:
                 missing_files.append(filename)
         if len(missing_files) > 0:
             print(f"Missing distance field files for: {', '.join(missing_files)}")
-            raise ValueError("DF computed for different dataset or resolution. Please re-run the distance field generation.")
+            print("Generating the missing distance field files now...")
+            self._build_ground_truth_field(missing_samples=missing_files)
         print("Found the distance field. No need to generate again. Proceeding with the evaluation.")
 
 

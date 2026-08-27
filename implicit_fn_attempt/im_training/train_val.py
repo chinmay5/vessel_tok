@@ -1,5 +1,3 @@
-# Create dataloaders
-import glob
 import math
 import nibabel as nib
 import numpy as np
@@ -19,8 +17,7 @@ from implicit_fn_attempt.im_dataset.sampling_utils import grid_sampling, extract
 from implicit_fn_attempt.im_metrics.compute_recons_metric import ReconstructionMetricMediator
 from implicit_fn_attempt.im_models import shape2vec, vessel_tok
 from implicit_fn_attempt.im_training.train_utils import OccupancyCriterion, create_chunked_prediction_grid, occupancy_sampling_cuda, compute_accuracy, \
-    set_reproducible_seed, get_folder_name_from_ckpt_name, \
-    get_checkpoint_dir, get_point_cloud_dir, distance_sampling_cuda, determine_model_type_and_name
+    set_reproducible_seed, get_checkpoint_dir, get_point_cloud_dir, determine_model_type_and_name
 
 # Let us save the checkpoints on the mount directory.
 cfg = load_config()
@@ -316,6 +313,12 @@ def sample_intermediate_pc(cfg, device, epoch, model, num_points_per_axis,
                                           device=device,
                                           cfg=cfg)
     pred_val = pred_val.reshape(-1, num_points_per_axis, num_points_per_axis, num_points_per_axis)
+    if cfg.im_configs.training.is_baseline:
+        # NOTE: We could change the script `mc_sampling.py` instead.
+        # It swaps the X and Z axes. Perhaps if you are generating the data from scratch,
+        # it is not a bad idea to do the swap.
+        # NOTE TO SELF: Do the swap in the `mc_sampling.py` script instead of here. Makes the downstream cleaner.
+        pred_val = np.transpose(pred_val, (2, 1, 0))  # undo the X<->Z swap from mc_sampling.py
     pc_val, val_metric_dict = save_batched_point_cloud_as_vtp(cfg=cfg,
                                                               pred=pred_val,
                                                               filenames=val_filenames,
@@ -336,6 +339,12 @@ def sample_intermediate_pc(cfg, device, epoch, model, num_points_per_axis,
                                             device=device,
                                             cfg=cfg)
     pred_train = pred_train.reshape(-1, num_points_per_axis, num_points_per_axis, num_points_per_axis)
+    if cfg.im_configs.training.is_baseline:
+        # NOTE: We could change the script `mc_sampling.py` instead.
+        # It swaps the X and Z axes. Perhaps if you are generating the data from scratch,
+        # it is not a bad idea to do the swap.
+        # NOTE TO SELF: Do the swap in the `mc_sampling.py` script instead of here. Makes the downstream cleaner.
+        pred_train = np.transpose(pred_train, (2, 1, 0))  # undo the X<->Z swap from mc_sampling.py
     pc_train, train_metric_dict = save_batched_point_cloud_as_vtp(cfg=cfg,
                                                   pred=pred_train,
                                                   filenames=train_filenames,
@@ -458,8 +467,11 @@ def load_im_model_and_optimizer(cfg, model, name, optimizer=None, scheduler=None
 
 def main():
     set_reproducible_seed(42)
-    # Already taken care of in the reproducible seed function
-    # cudnn.benchmark = True
+    if cfg.im_configs.training.is_baseline:
+        print("-----------------------------NOTE:-----------------------------"
+              "\nThe baseline model data is generated with X-Z axis swap."
+              "\nFor now, we swap the axes during inference."
+              "\nIf you are creating the dataset again, change the mc_sampling.py script and comment the axes swap here.")
     def get_wandb_run_name():
         if cfg.im_configs.training.is_baseline:
             _, model_type = determine_model_type_and_name(cfg=cfg)
@@ -534,6 +546,12 @@ def run_chunked_prediction(chunk_size, device, model, num_points_per_axis, resol
                 resolution_tuple=resolution_tuple,
                 smallest_axis=2)
             output = output.reshape(x_size, y_size, z_size).cpu().numpy()
+            if cfg.im_configs.training.is_baseline:
+                # NOTE: We could change the script `mc_sampling.py` instead.
+                # It swaps the X and Z axes. Perhaps if you are generating the data from scratch,
+                # it is not a bad idea to do the swap.
+                # NOTE TO SELF: Do the swap in the `mc_sampling.py` script instead of here. Makes the downstream cleaner.
+                output = np.transpose(output, (2, 1, 0))  # undo the X<->Z swap from mc_sampling.py
             # Let us save the grid for visualization
             filename = os.path.basename(val_filenames.pop())
             # We can also save the occupancy grid as a NIfTI file
@@ -560,6 +578,11 @@ def inference():
     print(f"Number of trainable parameters in the model: {num_params/1e6:.3f} million.")
     print("Using test split for inference.")
     train_loader, _, test_loader, all_loader = create_dataloaders(batch_size=1, cfg=cfg, is_eval=True)
+    if cfg.im_configs.training.is_baseline:
+        print("-----------------------------NOTE:-----------------------------"
+              "\nThe baseline model data is generated with X-Z axis swap."
+              "\nFor now, we swap the axes during inference."
+              "\nIf you are creating the dataset again, change the mc_sampling.py script and comment the axes swap here.")
     if cfg.im_configs.dataset.test_dataset is not None:
         print(f"Switching from {cfg.im_configs.dataset.dataset_type} to {cfg.im_configs.dataset.test_dataset}")
         # print(f"Using the whole of {cfg.im_configs.dataset.test_dataset} for evaluation.")
